@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuralNet From Scratch</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>NeuralNet <span>From Scratch</span></h1>
+  <p class="sub">MLPs, RNNs and LSTMs with hand-written backprop, NumPy only.</p>
+  <nav>
+    <button class="tab active" data-tab="fnn">FNN Playground</button>
+    <button class="tab" data-tab="seq">Sequence Lab</button>
+    <button class="tab" data-tab="grad">Gradient Check</button>
+    <button class="tab" data-tab="how">How it works</button>
+  </nav>
+</header>
+
+<main>
+<!-- ---------------- FNN Playground ---------------- -->
+<section id="fnn" class="panel active">
+  <div class="controls card">
+    <label>Dataset <select id="f-dataset"><option>spirals</option><option>moons</option><option>circles</option></select></label>
+    <label>Hidden layers <input id="f-hidden" value="32,32"></label>
+    <label>Activation <select id="f-act"><option>relu</option><option>tanh</option><option>sigmoid</option></select></label>
+    <label>Optimizer <select id="f-opt"><option>adam</option><option>sgd</option></select></label>
+    <label>Learning rate <input id="f-lr" type="number" step="0.001" value="0.01"></label>
+    <label>Epochs <input id="f-epochs" type="number" value="150"></label>
+    <label>Batch size <input id="f-batch" type="number" value="32"></label>
+    <label>Noise <input id="f-noise" type="number" step="0.05" value="0.2"></label>
+    <button id="f-train" class="primary">Train</button>
+  </div>
+  <div class="stats" id="f-stats">Pick settings and press Train.</div>
+  <div class="grid2">
+    <div class="card"><h3>Decision boundary</h3><canvas id="f-boundary" width="460" height="460"></canvas></div>
+    <div class="card"><h3>Loss &amp; accuracy per epoch</h3><canvas id="f-chart" width="560" height="460"></canvas></div>
+  </div>
+</section>
+
+<!-- ---------------- Sequence Lab ---------------- -->
+<section id="seq" class="panel">
+  <div class="controls card">
+    <label>Task <select id="s-task"><option value="sine">Sine next-value</option><option value="char">Char language model</option></select></label>
+    <label>Cell <select id="s-cell"><option>lstm</option><option>rnn</option></select></label>
+    <label>Hidden size <input id="s-hidden" type="number" value="32"></label>
+    <label>Learning rate <input id="s-lr" type="number" step="0.001" value="0.01"></label>
+    <label>Epochs <input id="s-epochs" type="number" value="20"></label>
+    <label>Seq length <input id="s-len" type="number" value="32"></label>
+    <label>Grad clip <input id="s-clip" type="number" step="0.5" value="5"></label>
+    <button id="s-train" class="primary">Train</button>
+  </div>
+  <div class="stats" id="s-stats">Sine: predict x[t+1] from x[0..t]. Char LM: predict the next character of a small built-in story corpus.</div>
+  <div class="grid2">
+    <div class="card"><h3>Training loss</h3><canvas id="s-chart" width="520" height="340"></canvas></div>
+    <div class="card" id="sine-card"><h3>Sine: actual vs predicted</h3><canvas id="s-sine" width="520" height="340"></canvas>
+      <p class="hint">Grey = actual. Blue = one-step-ahead prediction. Orange = free-running forecast (the model is fed its own outputs after the dashed line).</p></div>
+    <div class="card hidden" id="char-card"><h3>Generated text</h3>
+      <div class="row"><label>Temperature <input id="s-temp" type="range" min="0.1" max="2" step="0.1" value="0.8"></label><span id="s-temp-v">0.8</span>
+        <label>Prime <input id="s-prime" value="The "></label><button id="s-sample">Sample</button></div>
+      <pre id="s-text" class="textout"></pre></div>
+  </div>
+</section>
+
+<!-- ---------------- Gradient Check ---------------- -->
+<section id="grad" class="panel">
+  <div class="card">
+    <h3>Analytic (backprop) vs numerical gradients</h3>
+    <p class="hint">Every parameter and the input are nudged by &plusmn;1e-5 and the loss is re-evaluated. Relative error = ||a &minus; n|| / (||a|| + ||n||). Below 1e-5 in float64 means the backward pass is correct.</p>
+    <button id="g-run" class="primary">Run gradient check</button>
+    <div id="g-table"></div>
+  </div>
+  <div class="card">
+    <h3>Gradient flow through time: ||dL/dh<sub>t</sub>|| when the loss is only at the last step</h3>
+    <p class="hint">Log scale, at initialisation. RNN gradients shrink or grow geometrically with the recurrent weight scale. The LSTM's forget gate (bias &rarr; f &asymp; 1) keeps the signal alive.</p>
+    <canvas id="g-flow" width="900" height="340"></canvas>
+  </div>
+</section>
+
+<!-- ---------------- How it works ---------------- -->
+<section id="how" class="panel prose">
+  <div class="card">
+    <h2>1. Forward pass</h2>
+    <p>A Dense layer is a matrix multiply plus bias, followed by a non-linearity. Stacking them gives an MLP:</p>
+    <pre>z = x·W + b          a = f(z)          f ∈ {ReLU, tanh, sigmoid}
+logits = a_L·W_out + b_out
+softmax(z)_k = exp(z_k − max z) / Σ_j exp(z_j − max z)
+L = −(1/N) Σ_n log p[n, y_n]        (cross-entropy)</pre>
+    <p>Initialisation matters: <b>He</b> (Var = 2/fan_in) for ReLU, <b>Xavier</b> (Var = 2/(fan_in+fan_out)) for tanh/sigmoid, so activations neither die out nor blow up layer after layer.</p>
+  </div>
+  <div class="card">
+    <h2>2. Backpropagation</h2>
+    <p>The chain rule, applied from the loss back to the input. Each layer receives g = ∂L/∂(output) and returns ∂L/∂(input):</p>
+    <pre>Dense:   ∂L/∂W = xᵀ·g     ∂L/∂b = Σ_batch g     ∂L/∂x = g·Wᵀ
+ReLU:    ∂L/∂z = g ⊙ [z > 0]
+tanh:    ∂L/∂z = g ⊙ (1 − a²)
+sigmoid: ∂L/∂z = g ⊙ a(1 − a)
+softmax + CE fused:  ∂L/∂logits = (p − onehot(y)) / N</pre>
+    <p>Optimisers then use the gradients: SGD with momentum (v = μv − ηg; w += v) or Adam (running means of g and g², bias-corrected, per-parameter step size).</p>
+  </div>
+  <div class="card">
+    <h2>3. Backpropagation through time (BPTT)</h2>
+    <p>An RNN applies the same weights at every step. Unrolled over T steps it is a deep network with shared weights:</p>
+    <pre>h_t = tanh(x_t·Wx + h_{t−1}·Wh + b)          y_t = h_t·Wy + by
+dh_t   = ∂L/∂y_t·Wyᵀ + dh_next             (output now + gradient from the future)
+da_t   = dh_t ⊙ (1 − h_t²)
+dWx   += x_tᵀ·da_t     dWh += h_{t−1}ᵀ·da_t     (summed over time: weights are shared)
+dh_next = da_t·Whᵀ</pre>
+  </div>
+  <div class="card">
+    <h2>4. Vanishing and exploding gradients</h2>
+    <p>Going k steps back multiplies the gradient by k Jacobians ∏ diag(1 − h²)·Whᵀ. If their norm is &lt; 1 the product shrinks exponentially (vanishing: the net cannot learn long-range dependencies); if &gt; 1 it grows exponentially (exploding: training diverges). We use <b>gradient-norm clipping</b> for the second problem: if ||g|| &gt; c, rescale g ← g·c/||g||. The Gradient Check tab plots both effects.</p>
+  </div>
+  <div class="card">
+    <h2>5. LSTM gates</h2>
+    <pre>[i, f, o] = σ(x_t·Wx + h_{t−1}·Wh + b)      input, forget, output gates ∈ (0, 1)
+g   = tanh(...)                            candidate values
+c_t = f ⊙ c_{t−1} + i ⊙ g                   cell state: additive update
+h_t = o ⊙ tanh(c_t)
+∂L/∂c_{t−1} = ∂L/∂c_t ⊙ f                   gradient path controlled by the forget gate</pre>
+    <p>The cell state is updated by addition, not by a squashing matrix multiply, so its gradient is only scaled by f. When the network learns f ≈ 1 the error signal can travel many steps back (the "constant error carousel"). Initialising the forget-gate bias to 1 starts training in that regime.</p>
+  </div>
+  <div class="card">
+    <h2>6. Character-level language model</h2>
+    <p>Each character is one-hot encoded; the LSTM predicts a softmax over the vocabulary for the next character, trained with cross-entropy over every time step. To generate, feed a prime string, then repeatedly sample from softmax(logits / T) and feed the sample back in. Low temperature T → conservative, repetitive text; high T → more diverse, more errors.</p>
+  </div>
+</section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

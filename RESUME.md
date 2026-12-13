@@ -1,0 +1,4 @@
+# Resume bullets: NeuralNet From Scratch (personal project)
+
+- Built a deep-learning library from scratch in NumPy, with no autograd. It has Dense layers, ReLU/tanh/sigmoid, softmax cross-entropy, SGD-momentum and Adam, He/Xavier init, and vanilla RNN and LSTM layers with hand-derived backpropagation through time and gradient clipping. Every backward pass matches finite differences (max relative error 1.3e-9 in float64), and a 1.2K-parameter MLP reaches 100% validation accuracy on 3-class spirals in 0.5 s on CPU.
+- Built a FastAPI service that streams per-epoch training metrics over Server-Sent Events to a vanilla-JS canvas dashboard. The dashboard shows live decision boundaries, RNN/LSTM sine forecasts and temperature sampling from a character-level LSTM (training loss 2.91 → 1.04 nats/char in 7.9 s). Profiling showed that pinning OpenBLAS to one thread made small-matrix LSTM training about 10x faster (95 s → 9 s).
