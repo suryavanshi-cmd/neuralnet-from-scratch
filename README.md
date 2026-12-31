@@ -82,6 +82,21 @@ curl "localhost:8000/api/gradient-flow"
 ```
 Bad parameters, such as `dataset=xor` or `hidden=0,5`, get a 422 from FastAPI validation.
 
+## Streamlit demo (locked)
+
+`demo/streamlit_app.py` runs this project as one Streamlit app, without FastAPI. It opens only with an
+access code of 32 or more characters. The code lives in Streamlit's Secrets and never in this repository.
+
+```bash
+pip install -r demo/requirements.txt
+mkdir -p .streamlit
+python -c "import secrets; print(f'ACCESS_CODE = \"{secrets.token_urlsafe(32)}\"')" > .streamlit/secrets.toml   # git ignores this file
+streamlit run demo/streamlit_app.py
+```
+
+On Streamlit Community Cloud: main file `demo/streamlit_app.py`, Python 3.12, and the same
+`ACCESS_CODE = "..."` line under **Advanced settings > Secrets**. Changing the code locks every open page.
+
 ## File-by-file guide
 
 | File | Lines | Purpose |
